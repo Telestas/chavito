@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 660 220" width="660" height="220" role="img" aria-labelledby="title">
+  <title id="title">Chama, concepto A: Ritmo</title>
+  <g fill="none" stroke="#171717" stroke-width="28" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M119 103 C106 91 85 90 71 101 C50 117 50 150 70 166 C84 178 106 175 121 163"/>
+    <path d="M154 56 V171 M154 119 C163 92 186 89 201 102 C209 108 212 118 212 131 V171"/>
+    <path d="M328 104 C317 94 307 91 296 94 C270 98 263 128 270 151 C276 171 302 181 319 164 C329 154 330 141 330 131 M330 97 V171"/>
+    <path d="M369 171 V126 C369 105 380 94 398 94 C416 94 425 106 425 126 V171 M425 126 C425 105 436 94 454 94 C472 94 482 106 482 126 V171"/>
+    <path d="M595 104 C584 94 574 91 563 94 C537 98 530 128 537 151 C543 171 569 181 586 164 C596 154 597 141 597 131 M597 97 V171"/>
+  </g>
+  <path fill="none" stroke="#171717" stroke-width="14" stroke-linecap="round" d="M597 169 C606 175 618 173 625 162"/>
+</svg>
