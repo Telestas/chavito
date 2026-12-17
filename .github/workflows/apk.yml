@@ -7,6 +7,8 @@ on:
 
 permissions:
   contents: write
+  pages: write
+  id-token: write
 
 concurrency:
   group: chavito-distribucion
@@ -85,22 +87,16 @@ jobs:
             Versión de prueba: utiliza datos de prueba. El bloqueo y la consulta de saldo todavía no están disponibles.
 
             SHA-256 de `chavito.apk`: `${{ steps.apk.outputs.sha }}`
-      - name: Preparar repositorio público de descargas
-        uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
         with:
-          repository: Telestas/chavito-descargas
-          ref: main
-          path: pagina-publica
-          ssh-key: ${{ secrets.PAGES_DEPLOY_KEY }}
-      - name: Actualizar página y APK
-        run: |
-          set -euo pipefail
-          cp -r sitio/. pagina-publica/
-          cd pagina-publica
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add index.html logo.svg .nojekyll chavito.apk
-          if ! git diff --cached --quiet; then
-            git commit -m "Publicar ${{ steps.version.outputs.tag }}"
-            git push origin main
-          fi
+          path: sitio
+  publicar:
+    needs: compilar
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
