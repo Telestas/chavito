@@ -7,7 +7,7 @@ plugins {
 android {
     namespace = "cu.chavito"
     compileSdk = 36
-    defaultConfig { applicationId = "cu.chavito"; minSdk = 26; targetSdk = 36; versionCode = 1; versionName = "1.0" }
+    defaultConfig { applicationId = "cu.chavito"; minSdk = 26; targetSdk = 36; versionCode = providers.environmentVariable("CHAVITO_VERSION_CODE").orNull?.toInt() ?: 1; versionName = providers.environmentVariable("CHAVITO_VERSION_NAME").orNull ?: "1.0" }
     buildFeatures { compose = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }

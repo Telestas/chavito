@@ -1,0 +1,106 @@
+name: APK y página de descarga
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: chavito-distribucion
+  cancel-in-progress: false
+
+jobs:
+  compilar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Validar etiqueta
+        id: version
+        env:
+          REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          if [ "$REF_TYPE" != tag ] || ! [[ "$REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][A-Za-z0-9.-]+)?$ ]]; then
+            echo '::error::Selecciona una etiqueta como v0.1.0.'
+            exit 1
+          fi
+          echo "tag=$REF_NAME" >> "$GITHUB_OUTPUT"
+          echo "version=${REF_NAME#v}" >> "$GITHUB_OUTPUT"
+      - name: Comprobar firma
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE" ] || [ -z "$STORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo '::error::Faltan secretos de firma Android; no se publicará un APK con una firma temporal.'
+            exit 1
+          fi
+          echo "$KEYSTORE" | base64 --decode > "$RUNNER_TEMP/chavito.jks"
+      - name: Compilar y verificar
+        env:
+          CHAVITO_VERSION_NAME: ${{ steps.version.outputs.version }}
+          CHAVITO_VERSION_CODE: ${{ github.run_number }}
+        run: ./gradlew assembleRelease testDebugUnitTest lint
+      - name: Firmar y preparar descarga
+        id: apk
+        env:
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          tools="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          mkdir -p entrega sitio
+          "$tools/zipalign" -p -f 4 app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/aligned.apk"
+          "$tools/apksigner" sign --ks "$RUNNER_TEMP/chavito.jks" --ks-pass env:STORE_PASSWORD --ks-key-alias "$KEY_ALIAS" --key-pass env:KEY_PASSWORD --out entrega/chavito.apk "$RUNNER_TEMP/aligned.apk"
+          "$tools/apksigner" verify --verbose entrega/chavito.apk
+          sha=$(sha256sum entrega/chavito.apk | cut -d' ' -f1)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          cp -r web-descarga/. sitio/
+          cp entrega/chavito.apk sitio/chavito.apk
+          VERSION="$VERSION" SHA="$sha" python3 -c 'import os,pathlib; p=pathlib.Path("sitio/index.html"); p.write_text(p.read_text().replace("__VERSION__", os.environ["VERSION"]).replace("__SHA256__", os.environ["SHA"]))'
+          touch sitio/.nojekyll
+          rm -f "$RUNNER_TEMP/chavito.jks" "$RUNNER_TEMP/aligned.apk"
+      - name: Publicar release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          name: Chavito ${{ steps.version.outputs.version }} · versión de prueba
+          prerelease: true
+          files: entrega/chavito.apk
+          body: |
+            Versión de prueba: utiliza datos de prueba. El bloqueo y la consulta de saldo todavía no están disponibles.
+
+            SHA-256 de `chavito.apk`: `${{ steps.apk.outputs.sha }}`
+      - name: Preparar repositorio público de descargas
+        uses: actions/checkout@v4
+        with:
+          repository: Telestas/chavito-descargas
+          ref: main
+          path: pagina-publica
+          ssh-key: ${{ secrets.PAGES_DEPLOY_KEY }}
+      - name: Actualizar página y APK
+        run: |
+          set -euo pipefail
+          cp -r sitio/. pagina-publica/
+          cd pagina-publica
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html logo.svg .nojekyll chavito.apk
+          if ! git diff --cached --quiet; then
+            git commit -m "Publicar ${{ steps.version.outputs.tag }}"
+            git push origin main
+          fi
