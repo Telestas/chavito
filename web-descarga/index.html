@@ -3,27 +3,86 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#c8202a">
+  <meta name="theme-color" content="#fcf3ee">
+  <meta name="description" content="Descarga Chavito para Android y organiza tus tarjetas en un solo lugar.">
   <title>Chavito — Descargar para Android</title>
   <style>
-    *{box-sizing:border-box}body{margin:0;background:#fcf9f8;color:#1c1b1b;font:16px/1.6 system-ui,sans-serif}header{background:#c8202a;color:white;padding:28px 24px}header div,main{max-width:760px;margin:auto}header img{display:block;width:150px;max-width:60%;height:auto}main{padding:48px 24px}h1{font-size:clamp(2.3rem,8vw,4rem);letter-spacing:-.04em;line-height:1.05;margin:0 0 16px}p{max-width:58ch}.label{color:#a20018;font-weight:700}.card{margin:32px 0;background:#fff;border:1px solid #eee7e3;border-radius:20px;padding:24px}.button{display:inline-block;background:#c8202a;color:white;text-decoration:none;border-radius:12px;padding:14px 22px;font-weight:700}.button:focus-visible,a:focus-visible{outline:3px solid #1c1b1b;outline-offset:3px}.muted{color:#6b625f;font-size:.9rem}.hash{overflow-wrap:anywhere;font-family:monospace}footer{margin-top:45px;color:#6b625f;font-size:.875rem}
+    @font-face { font-family: Jakarta; src: url('jakarta.woff2') format('woff2'); font-style: normal; font-weight: 400 800; font-display: swap; }
+    :root { color-scheme: light; font-family: Jakarta, system-ui, sans-serif; color: #291c1c; background: #fcf3ee; }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; background: radial-gradient(ellipse at 8% 18%, #ffc1b2 0, transparent 36%), radial-gradient(ellipse at 91% 8%, #ffdb9e 0, transparent 32%), radial-gradient(ellipse at 80% 78%, #f3aaa9 0, transparent 37%), radial-gradient(ellipse at 12% 92%, #f9d7b0 0, transparent 36%), #fcf3ee; }
+    a:focus-visible { outline: 3px solid #291c1c; outline-offset: 4px; }
+    .shell { width: min(1120px, calc(100% - 40px)); margin: auto; }
+    header { display: flex; justify-content: space-between; align-items: center; min-height: 100px; gap: 20px; }
+    .brand { display: flex; align-items: center; gap: 12px; font-size: .82rem; font-weight: 700; color: #6d4c49; }
+    .brand img { width: 88px; border-radius: 8px; display: block; }
+    .top-label, .eyebrow { font-size: .72rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+    .top-label { color: #794b47; }
+    main { padding: 30px 0 68px; }
+    .intro { max-width: 740px; margin-bottom: 32px; }
+    .eyebrow { display: inline-flex; align-items: center; gap: 8px; color: #a6202a; }
+    .eyebrow::before { content: ''; width: 8px; height: 8px; background: #c8202a; border-radius: 50%; }
+    h1 { font-size: clamp(3.4rem, 9vw, 7.2rem); line-height: .98; letter-spacing: -.075em; margin: 18px 0; }
+    .intro p { max-width: 550px; color: #644d4a; font-size: clamp(1rem, 2vw, 1.17rem); line-height: 1.7; }
+    .grid { display: grid; grid-template-columns: 1.12fr .88fr; gap: 16px; }
+    .glass { position: relative; overflow: hidden; border: 1px solid rgba(255,255,255,.8); border-radius: 26px; background: rgba(255,255,255,.56); box-shadow: 0 18px 50px rgba(119,48,42,.09), inset 0 1px 0 rgba(255,255,255,.8); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); }
+    .download { grid-row: span 2; min-height: 370px; padding: clamp(26px, 4vw, 42px); display: flex; flex-direction: column; align-items: flex-start; }
+    .card-icon { display: grid; place-items: center; width: 48px; height: 48px; color: #c8202a; background: #fff; border-radius: 15px; font-size: 1.5rem; }
+    h2 { font-size: clamp(1.6rem, 3vw, 2.2rem); letter-spacing: -.045em; line-height: 1.12; margin: 25px 0 10px; }
+    p { margin: 0; }
+    .copy { color: #6d5350; line-height: 1.65; font-size: .95rem; }
+    .button { display: inline-flex; justify-content: center; align-items: center; gap: 12px; min-height: 56px; margin-top: 26px; padding: 0 24px; border-radius: 15px; background: #c8202a; color: white; font-weight: 800; text-decoration: none; box-shadow: 0 9px 22px rgba(167,28,36,.22); transition: background .2s, transform .2s; }
+    .button:hover { background: #a20018; transform: translateY(-2px); }
+    .download .meta { margin-top: auto; padding-top: 24px; color: #735653; font-size: .78rem; font-weight: 700; }
+    .side { padding: 26px 28px; min-height: 177px; }
+    .side h2 { font-size: 1.22rem; letter-spacing: -.035em; margin: 10px 0 8px; }
+    .side .eyebrow { font-size: .65rem; }
+    .illustrated { display: flex; justify-content: space-between; align-items: center; gap: 20px; }
+    .illustrated img { flex: none; width: 105px; height: 105px; object-fit: contain; }
+    .detail { margin-top: 16px; padding: 18px 24px; }
+    .detail summary { cursor: pointer; font-size: .85rem; font-weight: 800; }
+    .detail p { margin-top: 12px; font-size: .8rem; color: #6d5350; line-height: 1.6; }
+    .hash { overflow-wrap: anywhere; font-family: monospace; }
+    footer { display: flex; justify-content: space-between; gap: 16px; padding: 0 0 32px; color: #795e5b; font-size: .78rem; font-weight: 600; }
+    @media (max-width: 680px) { header { min-height: 80px; } .top-label { display: none; } main { padding-top: 22px; } .grid { grid-template-columns: 1fr; } .download { grid-row: auto; min-height: 330px; } .side { min-height: auto; } .illustrated img { width: 82px; height: 82px; } footer { flex-direction: column; } }
+    @media (prefers-reduced-motion: reduce) { .button { transition: none; } }
   </style>
 </head>
 <body>
-<header><div><img src="logo.svg" alt="Chama"></div></header>
-<main>
-  <span class="label">Para Android 8.0 o superior</span>
-  <h1>Chavito</h1>
-  <p>Ten tus tarjetas organizadas en un solo lugar. Chavito está en desarrollo y esta versión es para pruebas.</p>
-  <section class="card" aria-labelledby="download-title">
-    <h2 id="download-title">Descargar para Android</h2>
-    <p>Versión <strong>__VERSION__</strong></p>
-    <p><a class="button" href="chavito.apk">Descargar APK</a></p>
-    <p class="muted">Si Android lo solicita, permite la instalación desde la aplicación que descargó el archivo.</p>
-    <p class="muted">SHA-256: <span class="hash">__SHA256__</span></p>
-  </section>
-  <p class="muted">La pantalla de bloqueo y la consulta de saldo aún no están disponibles. Utiliza datos de prueba.</p>
-  <footer>Chavito · Un proyecto vinculado a Chama</footer>
-</main>
+  <header class="shell">
+    <div class="brand"><img src="logo.svg" alt="Chama"><span>Un proyecto vinculado</span></div>
+    <span class="top-label">Hecho para tenerlo a mano</span>
+  </header>
+  <main class="shell">
+    <div class="intro">
+      <span class="eyebrow">Para Android 8.0 o superior</span>
+      <h1>Hola, Chavito.</h1>
+      <p>Un espacio para tener tus tarjetas organizadas, siempre a mano y en tu teléfono.</p>
+    </div>
+    <div class="grid">
+      <section class="glass download" aria-labelledby="download-title">
+        <span class="card-icon" aria-hidden="true">↓</span>
+        <h2 id="download-title">Llévate Chavito<br>contigo.</h2>
+        <p class="copy">Descarga la aplicación y comienza a probarla en tu Android.</p>
+        <a class="button" href="chavito.apk">Descargar APK <span aria-hidden="true">↗</span></a>
+        <p class="meta">Versión __VERSION__ · Android 8.0 o superior</p>
+      </section>
+      <section class="glass side illustrated">
+        <div><span class="eyebrow">Tus tarjetas</span><h2>Todo en su lugar.</h2><p class="copy">Guarda un alias, el banco y los últimos cuatro dígitos de cada tarjeta.</p></div>
+        <img src="avatar.svg" alt="" aria-hidden="true">
+      </section>
+      <section class="glass side">
+        <span class="eyebrow">Estamos empezando</span>
+        <h2>Una versión para probar.</h2>
+        <p class="copy">Usa datos de prueba: el bloqueo y la consulta de saldo aún no están disponibles.</p>
+      </section>
+    </div>
+    <details class="glass detail">
+      <summary>Información de instalación y archivo</summary>
+      <p>Si Android lo solicita, permite la instalación desde la aplicación que descargó el archivo.</p>
+      <p>SHA-256: <span class="hash">__SHA256__</span></p>
+    </details>
+  </main>
+  <footer class="shell"><span>Chavito · Un proyecto vinculado a Chama</span><span>Hecho para Cuba</span></footer>
 </body>
 </html>
