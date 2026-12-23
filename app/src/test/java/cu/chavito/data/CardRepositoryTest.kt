@@ -17,14 +17,24 @@ class CardRepositoryTest {
     }
     @Test fun createUpdateDelete() = runBlocking {
         val dao = FakeDao(); val repo = CardRepository(dao)
-        repo.save(Card(alias = "Casa", bank = "Banco", last4 = "0123"))
-        val card = repo.get(1)!!; assertEquals("0123", card.last4)
+        repo.save(Card(alias = "Casa", bank = "Banco", last4 = "0123", cardNumber = "0012345678900123"))
+        val card = repo.get(1)!!; assertEquals("0123", card.last4); assertEquals("0012345678900123", card.cardNumber)
         repo.save(card.copy(alias = "Viaje")); assertEquals("Viaje", repo.get(1)?.alias)
         repo.delete(card); assertNull(repo.get(1))
     }
+    @Test fun preservesLegacyCardAndAllowsAddingFullNumber() = runBlocking {
+        val dao = FakeDao(); val repo = CardRepository(dao)
+        val id = dao.insert(Card(alias = "Anterior", bank = "Banco", last4 = "0123"))
+        val legacy = repo.get(id)!!
+        repo.save(legacy.copy(alias = "Editada"))
+        assertNull(repo.get(id)?.cardNumber)
+        repo.save(legacy.copy(cardNumber = "0012345678900123"))
+        assertEquals("0012345678900123", repo.get(id)?.cardNumber)
+        assertEquals("0123", repo.get(id)?.last4)
+    }
     @Test fun rejectsInvalidCards() = runBlocking {
         val repo = CardRepository(FakeDao())
-        for (card in listOf(Card(alias = " ", bank = "", last4 = "1234"), Card(alias = "A", bank = "", last4 = "123"), Card(alias = "A", bank = "", last4 = "12a4"))) {
+        for (card in listOf(Card(alias = " ", bank = "", last4 = "1234"), Card(alias = "A", bank = "", last4 = "123"), Card(alias = "A", bank = "", last4 = "12a4"), Card(alias = "A", bank = "", last4 = "1234", cardNumber = "1234"), Card(alias = "A", bank = "", last4 = "1234", cardNumber = "0012345678900123"), Card(alias = "A", bank = "", last4 = "1234", cardNumber = "00123456789012a4"))) {
             assertTrue(runCatching { repo.save(card) }.exceptionOrNull() is IllegalArgumentException)
         }
     }

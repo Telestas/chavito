@@ -56,14 +56,14 @@ app/src/main/java/cu/chavito/
 
 ## Modelo de datos
 
-- **Card**: id, alias, bank, last4, ussdFlowId
+- **Card**: id, alias, bank, last4, cardNumber, ussdFlowId
 - **BalanceQuery**: id, cardId, balance, rawResponse, timestamp, success
 - **UssdFlow**: id, steps (lista de pasos), balanceRegex
 
 ## Reglas importantes
 
 ### Seguridad
-- Nunca guardar el número completo de la tarjeta, solo `last4`.
+- Guardar el número completo únicamente en la base de datos cifrada y no registrarlo en logs. En las listas, mostrar solo `last4`.
 - Nunca guardar el PIN de Transfermóvil en texto plano. Por defecto lo teclea el usuario en cada consulta. Si se guarda, solo con Android Keystore y autenticación biométrica.
 - No añadir el permiso `INTERNET`, ni librerías de analítica o crash reporting que envíen datos fuera del teléfono.
 - No registrar en logs saldos, PIN ni respuestas USSD completas en builds de release.

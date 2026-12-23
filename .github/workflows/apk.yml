@@ -87,7 +87,7 @@ jobs:
           prerelease: true
           files: entrega/chavito.apk
           body: |
-            Versión de prueba: utiliza datos de prueba. El bloqueo y la consulta de saldo todavía no están disponibles.
+            Versión de prueba: organiza tarjetas y consulta saldos de Metropolitano. Las recargas, las transferencias y el bloqueo de la aplicación siguen en desarrollo.
 
             SHA-256 de `chavito.apk`: `${{ steps.apk.outputs.sha }}`
       - uses: actions/configure-pages@v5
