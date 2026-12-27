@@ -36,7 +36,7 @@ internal object AccountBalanceMatcher {
             val matchingRows = accountPatterns.indices.filter { matches(accountPatterns[it], number) }
             if (matchingRows.size != 1) continue
             val index = matchingRows.single()
-            if (eligibleCards.count { matches(accountPatterns[index], it.cardNumber!!) } != 1) continue
+            if (eligibleCards.mapNotNull { it.cardNumber }.distinct().count { matches(accountPatterns[index], it) } != 1) continue
             val account = parsed.accounts[index]
             result[card.id] = AvailableBalance(account.available, account.currency, timestamp)
         }

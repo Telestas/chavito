@@ -5,6 +5,21 @@ import org.junit.Test
 import java.util.Random
 
 class TransfermovilEncoderTest {
+    @Test fun matchesNautaVectorsFromInstalledTransfermovil() {
+        assertEquals("12005900*013*0089371537*011*077687107*1671787211142949*013", TransfermovilEncoder.encodeNautaFields(listOf("ab", "1", "10.0", "0", "0000000", "1234567890123456", "1"), 12))
+        assertEquals("56008119815931971289*012*0041011537*017*08113776216*167221089369643203*015", TransfermovilEncoder.encodeNautaFields(listOf("usuario1", "2", "25.0", "0", "51234567", "1234567890123456", "1"), 56))
+    }
+
+    @Test fun encodesNautaTextAmountAndExplicitAccount() {
+        val fields = listOf("ab", "1", "10.0", "0", "0000000", "1234567890123456", "1")
+        assertEquals("00005900*014*0089371537*016*0756326*167362429605045636*014", TransfermovilEncoder.encodeNautaFields(fields, 0))
+    }
+
+    @Test fun buildsRechargeUsingKnownProtocolVectors() {
+        assertEquals("000853603260*03742*014", TransfermovilEncoder.encodeRechargeFields("55500000", "120", 0))
+        val fixed = object : Random() { override fun nextInt(bound: Int) = 1 }
+        assertEquals("*444*54*010837283217*03410*012*1260416#", TransfermovilEncoder.buildMobileRecharge("55500000", 120, "1260416", fixed))
+    }
     // Transformed values independently obtained from the APK classes on Android.
     @Test fun numericAuthenticationVectors() {
         assertEquals("000254*0449", TransfermovilEncoder.encodeWithNonce("0000", 0))

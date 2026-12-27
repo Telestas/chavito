@@ -14,7 +14,7 @@ class AccountBalanceMatcherTest {
     @Test fun doesNotGuessFromSuffixMaskedNumbersOrDuplicates() {
         assertEquals(mapOf(1L to AvailableBalance("3.00", "CUP", 1L)), AccountBalanceMatcher.match(listOf(card), "PAGOxMOVIL", header + "A;923595XXXXXX1234;3.00;CUP", 1))
         assertTrue(AccountBalanceMatcher.match(listOf(card.copy(cardNumber = "9235950000009999", last4 = "9999")), "PAGOxMOVIL", header + "A;9235950000001234;3.00;CUP", 1)!!.isEmpty())
-        assertTrue(AccountBalanceMatcher.match(listOf(card, card.copy(id = 2)), "PAGOxMOVIL", header + "A;9235950000001234;3.00;CUP", 1)!!.isEmpty())
+        assertEquals(mapOf(1L to AvailableBalance("3.00", "CUP", 1L), 2L to AvailableBalance("3.00", "CUP", 1L)), AccountBalanceMatcher.match(listOf(card, card.copy(id = 2)), "PAGOxMOVIL", header + "A;9235950000001234;3.00;CUP", 1))
         assertTrue(AccountBalanceMatcher.match(listOf(card), "PAGOxMOVIL", header + "A;9235950000001234;3.00;CUP\nB;9235950000001234;4.00;USD", 1)!!.isEmpty())
     }
     @Test fun rejectsDifferentSenderOrUnparseableMessages() {
@@ -31,6 +31,12 @@ class AccountBalanceMatcherTest {
         assertTrue(AccountBalanceMatcher.match(listOf(card, otherCard), "PAGOxMOVIL", header + masked, 1)!!.isEmpty())
         assertTrue(AccountBalanceMatcher.match(listOf(card), "PAGOxMOVIL", header + masked + "\nB;923595XXXXXX1234;2.00;CUP", 1)!!.isEmpty())
         assertTrue(AccountBalanceMatcher.match(listOf(card), "PAGOxMOVIL", header + "A;XXXXXXXXXXXX1234;2.00;CUP", 1)!!.isEmpty())
+    }
+    @Test fun sameCardWithDifferentAliasesReceivesTheSameMaskedAccountBalance() {
+        val duplicate = card.copy(id = 2, alias = "Otro alias")
+        val message = header + "MLC;923111XXXXXX9999;0.01;USD\n;923595XXXXXX1234;1568.13;CUP"
+        val balance = AvailableBalance("1568.13", "CUP", 123L)
+        assertEquals(mapOf(1L to balance, 2L to balance), AccountBalanceMatcher.match(listOf(card, duplicate), "PAGOxMOVIL", message, 123L))
     }
     @Test fun changingCardSetInvalidatesCachedAssociation() {
         val signature = AccountBalanceMatcher.cardSetFingerprint(listOf(card))

@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.IntentFilter
 import android.provider.Telephony
 import android.os.SystemClock
+import android.text.format.DateUtils
 import kotlinx.coroutines.delay
 import cu.chavito.ussd.AuthenticationSms
 import cu.chavito.ussd.BalanceSms
@@ -60,6 +61,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -75,6 +77,8 @@ import cu.chavito.ussd.AutomaticBalanceState
 import cu.chavito.ussd.AutomaticPhase
 import cu.chavito.ussd.AutomaticFailure
 import cu.chavito.ussd.AvailableBalance
+import cu.chavito.updates.AppUpdateViewModel
+import cu.chavito.updates.UpdateState
 import java.text.DateFormat
 import java.util.Date
 
@@ -124,6 +128,10 @@ private val typography = Typography().let { t -> t.copy(
         val homeState by homeVm.state.collectAsState()
         val automaticVm: AutomaticBalanceViewModel = viewModel(factory = Factory { AutomaticBalanceViewModel(app) })
         val automatic by automaticVm.state.collectAsState()
+        val updates: AppUpdateViewModel = viewModel(factory = Factory {
+            AppUpdateViewModel(app.packageManager.getPackageInfo(app.packageName, 0).versionName.orEmpty())
+        })
+        val updateState by updates.state.collectAsState()
         val nav = rememberNavController()
         val currentEntry by nav.currentBackStackEntryAsState()
         val currentRoute = currentEntry?.destination?.route
@@ -150,7 +158,7 @@ private val typography = Typography().let { t -> t.copy(
                 }
             }
             composable("home") {
-                HomeScreen(app, homeState, automaticVm, automatic, onAdd = { nav.navigate("edit/0") }, onEdit = { nav.navigate("edit/$it") })
+                HomeScreen(app, homeState, automaticVm, automatic, updates, updateState, onAdd = { nav.navigate("edit/0") }, onEdit = { nav.navigate("edit/$it") })
             }
             composable("edit/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
                 val id = entry.arguments?.getLong("id") ?: 0L
@@ -165,10 +173,10 @@ private val typography = Typography().let { t -> t.copy(
             }
             composable("transactions") { TransactionsScreen(onMobileRecharge = { nav.navigate("recharge_mobile") }, onNautaRecharge = { nav.navigate("recharge_nauta") }) }
             composable("recharge_mobile") { MobileRechargeScreen(homeState, automatic, onBack = { nav.popBackStack() }) }
-            composable("recharge_nauta") { NautaRechargeScreen(homeState, onBack = { nav.popBackStack() }) }
+            composable("recharge_nauta") { NautaRechargeScreen(homeState, automatic, onBack = { nav.popBackStack() }) }
             composable("settings") {
                 val vm: SettingsViewModel = viewModel(); val state by vm.state.collectAsState()
-                if (!state.unused) SettingsScreen(automatic.enabled, automaticVm::refreshSetting, homeState, homeVm::selectPrimary, darkTheme) { selected -> darkTheme = selected; preferences.edit().putBoolean("dark_theme", selected).apply() }
+                if (!state.unused) SettingsScreen(automatic.enabled, automaticVm::refreshSetting, homeState, homeVm::selectPrimary, darkTheme, updates, updateState) { selected -> darkTheme = selected; preferences.edit().putBoolean("dark_theme", selected).apply() }
             }
         }
         }
@@ -254,12 +262,12 @@ private data class TransactionOption(val icon: Int, val title: Int, val onClick:
                     Text(stringResource(R.string.transactions_coming_soon), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            item { TransactionSectionTitle(R.string.tx_services_section) }
-            services.chunked(2).forEach { pair ->
-                item { TransactionOptionsRow(pair) }
-            }
             item { TransactionSectionTitle(R.string.tx_topups_section) }
             topUps.chunked(2).forEach { pair ->
+                item { TransactionOptionsRow(pair) }
+            }
+            item { TransactionSectionTitle(R.string.tx_services_section) }
+            services.chunked(2).forEach { pair ->
                 item { TransactionOptionsRow(pair) }
             }
         }
@@ -324,7 +332,7 @@ private data class TransactionOption(val icon: Int, val title: Int, val onClick:
     }
 }
 
-@Composable private fun SettingsScreen(enabled: Boolean, onChanged: () -> Unit, home: HomeState, onSelectPrimary: (Long?) -> Unit, darkTheme: Boolean, onThemeChanged: (Boolean) -> Unit) {
+@Composable private fun SettingsScreen(enabled: Boolean, onChanged: () -> Unit, home: HomeState, onSelectPrimary: (Long?) -> Unit, darkTheme: Boolean, updates: AppUpdateViewModel, updateState: UpdateState, onThemeChanged: (Boolean) -> Unit) {
 
     val context = LocalContext.current
     val vault = remember(context) { TelebancaPinVault(context.applicationContext) }
@@ -401,6 +409,9 @@ private data class TransactionOption(val icon: Int, val title: Int, val onClick:
             Text(stringResource(R.string.app_version), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(4.dp))
             Text(stringResource(R.string.version_details, packageInfo.versionName ?: stringResource(R.string.version_unknown), versionCode), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(12.dp))
+            UpdateStatus(updateState)
+            UpdateActions(updates, updateState)
         }
         Spacer(Modifier.height(32.dp))
     }
@@ -447,11 +458,11 @@ private data class TransactionOption(val icon: Int, val title: Int, val onClick:
         Column { Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold); Text(stringResource(R.string.brand_subtitle), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
-@Composable private fun HomeScreen(app: ChavitoApp, state: HomeState, automaticVm: AutomaticBalanceViewModel, automatic: AutomaticBalanceState, onAdd: () -> Unit, onEdit: (Long) -> Unit) {
+@Composable private fun HomeScreen(app: ChavitoApp, state: HomeState, automaticVm: AutomaticBalanceViewModel, automatic: AutomaticBalanceState, updates: AppUpdateViewModel, updateState: UpdateState, onAdd: () -> Unit, onEdit: (Long) -> Unit) {
     AutomaticRefresh(state, automaticVm, automatic)
     Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
         LazyColumn(modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(), contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            item { BrandMark() }
+            item { Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) { BrandMark(); UpdateNotification(updates, updateState) } }
             item { Spacer(Modifier.height(12.dp)); Text(stringResource(R.string.home), style = MaterialTheme.typography.headlineLarge); Spacer(Modifier.height(8.dp)); Text(stringResource(R.string.home_intro), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text(stringResource(R.string.cards_section), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold); TextButton(onClick = onAdd, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.add_card)) } } }
             if (automatic.enabled && automatic.phase == AutomaticPhase.FAILED) item {
@@ -476,7 +487,7 @@ private data class TransactionOption(val icon: Int, val title: Int, val onClick:
                 state.error -> item { InfoPanel(stringResource(R.string.error_loading)) }
                 state.cards.isEmpty() -> item { EmptyCards(onAdd) }
                 else -> itemsIndexed(primaryFirst(state.cards, state.primaryCardId), key = { _, card -> card.id }) { index, card ->
-                    FlipCard(app, card, index, card.id == state.primaryCardId, automatic, automaticVm.balanceFor(card, state.cards)?.takeIf { state.cards.count { it.cardNumber != null && it.cardNumber == card.cardNumber } == 1 }, onRefresh = automaticVm::retry, onEdit = { onEdit(card.id) })
+                    FlipCard(app, card, index, card.id == state.primaryCardId, automatic, automaticVm.balanceFor(card, state.cards), onRefresh = automaticVm::retry, onEdit = { onEdit(card.id) })
                 }
             }
         }
@@ -572,29 +583,30 @@ private enum class CardQuickAction { AUTHENTICATE, BALANCE }
                 Column(
                     Modifier.fillMaxWidth().heightIn(min = 180.dp).background(Brush.linearGradient(palette), RoundedCornerShape(24.dp))
                         .clickable { flipped = false }.padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalArrangement = Arrangement.SpaceBetween
+                    verticalArrangement = Arrangement.SpaceEvenly
                 ) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text(card.alias, color = Color.White, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { flipped = false }) { Text(stringResource(R.string.card_flip_back), color = Color.White) }
-                    }
                     if (automatic.enabled) {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
+                        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text("Saldo disponible", color = Color.White.copy(alpha = .8f), style = MaterialTheme.typography.bodyMedium)
                                 val label = balance?.let { "${it.amount} ${it.currency}" } ?: when (automatic.phase) {
                                     AutomaticPhase.AUTHENTICATING, AutomaticPhase.QUERYING -> stringResource(R.string.auto_updating)
                                     AutomaticPhase.FAILED -> stringResource(R.string.auto_unavailable)
                                     else -> stringResource(R.string.auto_unidentified)
                                 }
-                                Text(label, color = Color.White, style = MaterialTheme.typography.titleMedium)
-                                if (balance != null) Text(stringResource(R.string.auto_last_update, DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(balance.updatedAt))), color = Color.White.copy(alpha = .8f), style = MaterialTheme.typography.bodySmall)
-                                if (balance != null && (automatic.phase == AutomaticPhase.AUTHENTICATING || automatic.phase == AutomaticPhase.QUERYING)) Text(stringResource(R.string.auto_updating), color = Color.White.copy(alpha = .8f), style = MaterialTheme.typography.bodySmall)
-                            }
+                                Text(label, color = Color.White, style = if (balance != null) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                                if (balance != null) {
+                                    val format = if (DateUtils.isToday(balance.updatedAt)) DateFormat.getTimeInstance(DateFormat.SHORT) else DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
+                                    Text(stringResource(R.string.auto_last_update, format.format(Date(balance.updatedAt))), color = Color.White.copy(alpha = .8f), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+                                }
+                                if (balance != null && (automatic.phase == AutomaticPhase.AUTHENTICATING || automatic.phase == AutomaticPhase.QUERYING)) Text(stringResource(R.string.auto_updating), color = Color.White.copy(alpha = .8f), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                             IconButton(onClick = onRefresh, enabled = automatic.phase != AutomaticPhase.AUTHENTICATING && automatic.phase != AutomaticPhase.QUERYING && automatic.failure != AutomaticFailure.LIMIT, modifier = Modifier.size(40.dp)) {
                                 Icon(painterResource(R.drawable.ic_refresh), contentDescription = stringResource(R.string.auto_refresh), tint = Color.White, modifier = Modifier.size(22.dp))
                             }
-                            QuickCardAction(R.drawable.ic_card_edit, R.string.card_action_edit, enabled = true, onClick = onEdit)
+                            IconButton(onClick = onEdit, modifier = Modifier.size(40.dp)) {
+                                Icon(painterResource(R.drawable.ic_card_edit), contentDescription = stringResource(R.string.card_action_edit), tint = Color.White, modifier = Modifier.size(22.dp))
+                            }
                         }
                     } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                         QuickCardAction(R.drawable.ic_card_auth, R.string.card_action_auth, enabled = !busy) { action = CardQuickAction.AUTHENTICATE }
